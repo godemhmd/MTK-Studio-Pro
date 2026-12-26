@@ -1,5 +1,7 @@
 # 🛠️ MTK Studio Pro - لوحة التحكم الشاملة لهواتف MediaTek و Fastboot
 
+![MTK Studio Pro Preview](screenshot.png)
+
 **MTK Studio Pro** هي أداة مفتوحة المصدر تعمل بواجهة ويب محلية احترافية (Web UI) باللغة العربية، مصممة لتسهيل عمليات الصيانة، النسخ الاحتياطي، التشخيص، وإدارة البارتشنات لهواتف **MediaTek** وأجهزة الأندرويد عبر أوضاع **BROM / Preloader / Fastboot / ADB / META**.
 
 ---
