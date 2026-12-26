@@ -36,7 +36,7 @@
 
 1. **استنساخ المستودع (Clone):**
    ```bash
-   git clone https://github.com/godemhmd/MTK-Studio-Pro.git/godemhmd/MTK-Studio-Pro.git
+   git clone https://github.com/godemhmd/MTK-Studio-Pro.git
    cd MTK-Studio-Pro
    ```
 
