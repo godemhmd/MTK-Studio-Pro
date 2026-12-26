@@ -2,16 +2,16 @@
 import http.server, socketserver, subprocess, urllib.parse, os, webbrowser, threading, time, glob, serial, usb.core, usb.util
 
 PORT = 8899
-MTK_DIR = os.path.expanduser("~/mtkclient")
-BACKUP_DIR = os.path.expanduser("~/Desktop/MTK_Backups")
+MTK_DIR = "/home/ali/mtkclient"
+BACKUP_DIR = "/home/ali/Desktop/MTK_Backups"
 os.makedirs(BACKUP_DIR, exist_ok=True)
 current_proc = None
 
 HTML = """<!DOCTYPE html>
-<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>MTK Studio Pro + Diag</title>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>MTK Studio Pro v2.0</title>
 <style>
   body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; padding: 20px; margin: 0; }
-  .box { max-width: 1100px; margin: auto; }
+  .box { max-width: 1120px; margin: auto; }
   h1 { color: #38bdf8; text-align: center; background: #1e293b; padding: 15px; border-radius: 10px; margin-bottom: 15px; border-bottom: 3px solid #38bdf8; }
   .sec { font-weight: bold; color: #cbd5e1; margin: 16px 0 8px; border-right: 4px solid #38bdf8; padding-right: 10px; font-size: 1.05rem; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px; }
@@ -20,30 +20,36 @@ HTML = """<!DOCTYPE html>
   .b-info { background: #0284c7; } .b-ok { background: #22c55e; } .b-mod { background: #a855f7; }
   .b-warn { background: #f59e0b; color: #000; } .b-err { background: #ef4444; } .b-dark { background: #475569; } .b-fb { background: #0d9488; }
   .row { display: flex; gap: 10px; background: #1e293b; padding: 12px; border-radius: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
-  input, select { padding: 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: white; }
-  input { flex: 1; min-width: 170px; direction: ltr; font-family: monospace; font-size: 1rem; }
+  input, select { padding: 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: white; font-size: 0.95rem; }
+  input { flex: 1; min-width: 160px; direction: ltr; }
   iframe { width: 100%; height: 350px; background: #020617; border: 2px solid #38bdf8; border-radius: 10px; margin-top: 15px; }
 </style></head><body><div class="box">
-  <h1>🛠️ استوديو التحكم وإصلاح IMEI وأوضاع التشخيص (MediaTek)</h1>
+  <h1>🛠️ استوديو الصيانة والتحكم الشامل (MTK Studio Pro v2.0)</h1>
 
-  <div class="sec">1. أوضاع الاتصال والتشخيص والأكواد السرية (والهاتف شغال عبر ADB)</div>
+  <div class="sec">1. أوضاع الاتصال والتشخيص وحفظ التقارير</div>
   <div class="grid">
-    <a class="btn b-ok" target="term" href="/run?a=adb_restart">🔄 تنشيط وفحص اتصال ADB</a>
-    <a class="btn b-fb" target="term" href="/run?a=adb_diag">📡 تفعيل Diag Mode (*#*#717717#*#*)</a>
-    <a class="btn b-fb" target="term" href="/run?a=adb_eng">⚙️ فتح Engineer Mode (*#*#3646633#*#*)</a>
+    <a class="btn b-ok" target="term" href="/run?a=adb_restart">🔄 تنشيط وفحص ADB</a>
+    <a class="btn b-fb" target="term" href="/run?a=adb_diag">📡 تفعيل Diag Mode</a>
+    <a class="btn b-fb" target="term" href="/run?a=adb_eng">⚙️ فتح Engineer Mode</a>
     <a class="btn b-warn" target="term" href="/meta_boot">⚡ إدخال META Mode (مطفأ)</a>
-    <a class="btn b-dark" target="term" href="/run?a=usb_scan">🔍 فحص منافذ USB والمودم</a>
+    <a class="btn b-info" target="term" href="/run?a=save_report">📄 حفظ تقرير حالة الجهاز</a>
     <a class="btn b-err" target="term" href="/stop">🛑 إيقاف العملية</a>
   </div>
 
-  <div class="sec">2. إصلاح واسترجاع أرقام IMEI1 و IMEI2 الأصلية (Diag / META)</div>
-  <form class="row" target="term" action="/imei" method="get" onsubmit="return confirm('سيتم إرسال الأرقام للمودم عبر المنفذ المفتوح. متابعة؟')">
-    <input name="imei1" maxlength="15" pattern="[0-9]{15}" placeholder="IMEI 1 (15 رقم - قد يكون محمي بـ RSA)">
-    <input name="imei2" maxlength="15" pattern="[0-9]{15}" placeholder="IMEI 2 (15 رقم - الأهم لتشغيل الشبكة)">
+  <div class="sec">2. كاشف نقاط التلامس السريع (Test Point Finder)</div>
+  <div class="row">
+    <input id="tpModel" placeholder="اكتب اسم الهاتف (مثال: Redmi Note 8 2021 biloba)">
+    <button class="b-warn" onclick="window.open('https://google.com' + encodeURIComponent(document.getElementById('tpModel').value + ' test point brom'), '_blank')">🔍 بحث عن صورة Test Point</button>
+  </div>
+
+  <div class="sec">3. إصلاح واسترجاع أرقام IMEI1 و IMEI2 الأصلية</div>
+  <form class="row" target="term" action="/imei" method="get" onsubmit="return confirm('متابعة إرسال الأرقام للمودم؟')">
+    <input name="imei1" maxlength="15" pattern="[0-9]{15}" placeholder="IMEI 1 (15 رقم)">
+    <input name="imei2" maxlength="15" pattern="[0-9]{15}" placeholder="IMEI 2 (15 رقم - الأهم للشبكة)">
     <button class="b-mod" type="submit">📡 كتابة وإصلاح IMEI</button>
   </form>
 
-  <div class="sec">3. أدوات BROM والنسخ الاحتياطي و Fastboot</div>
+  <div class="sec">4. أدوات BROM والنسخ الاحتياطي و Fastboot</div>
   <div class="grid">
     <a class="btn b-info" target="term" href="/run?a=printgpt">📋 فحص البارتشنات (MTK)</a>
     <a class="btn b-ok" target="term" href="/run?a=backup_nv">💾 سحب الشبكة و Boot</a>
@@ -53,7 +59,7 @@ HTML = """<!DOCTYPE html>
     <a class="btn b-dark" target="term" href="/run?a=reset">🔄 إعادة تشغيل</a>
   </div>
 
-  <div class="sec">4. سحب أو تفليش بارتشن مخصص</div>
+  <div class="sec">5. سحب أو تفليش بارتشن سريع (قائمة جاهزة)</div>
   <form class="row" target="term" action="/run" method="get">
     <input type="hidden" name="a" value="custom">
     <select name="op">
@@ -61,8 +67,12 @@ HTML = """<!DOCTYPE html>
       <option value="mtk_w">MTK: تفليش بارتشن</option>
       <option value="fb_w">Fastboot: تفليش ملف</option>
     </select>
-    <input name="p" placeholder="اسم البارتشن (مثال: boot)" required>
-    <input name="f" placeholder="مسار الملف للتفليش">
+    <input name="p" list="partsList" placeholder="اختر أو اكتب البارتشن (boot...)" required>
+    <datalist id="partsList">
+      <option value="boot"><option value="vbmeta"><option value="recovery">
+      <option value="nvram"><option value="nvdata"><option value="lk"><option value="preloader">
+    </datalist>
+    <input name="f" placeholder="مسار الملف للتفليش فقط">
     <button class="b-info" type="submit">تنفيذ</button>
   </form>
 
@@ -101,7 +111,7 @@ def write_imei_serial(imei1, imei2):
     logs = ["[*] جاري فحص منافذ المودم التسلسلية (/dev/ttyACM* /dev/ttyUSB*)..."]
     ports = sorted(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*"))
     if not ports:
-        return "\n".join(logs + ["[!] لا يوجد منفذ مودم مفتوح! تأكد من تفعيل Diag Mode (*#*#717717#*#*) على الهاتف."])
+        return "\n".join(logs + ["[!] لا يوجد منفذ مودم مفتوح!"])
     for port in ports:
         logs.append(f"[*] الاتصال بالمنفذ: {port} ...")
         try:
@@ -129,7 +139,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(HTML.encode("utf-8"))
         elif u.path == "/welcome":
             self.send_response(200); self.send_header("Content-type", "text/html; charset=UTF-8"); self.end_headers()
-            self.wfile.write("<meta charset='UTF-8'><body dir='rtl' style='color:#94a3b8;font-family:sans-serif;padding:20px;'>⚪ الاستوديو جاهز — اضغط (تنشيط وفحص اتصال ADB) أولاً للتأكد من رؤية الهاتف...</body>".encode("utf-8"))
+            self.wfile.write("<meta charset='UTF-8'><body dir='rtl' style='color:#94a3b8;font-family:sans-serif;padding:20px;'>⚪ الإصدار 2.0 جاهز — تم دمج كاشف Test Point، تقارير الصيانة، وقائمة البارتشنات...</body>".encode("utf-8"))
         elif u.path == "/stop":
             if current_proc: current_proc.terminate()
             self.send_response(200); self.send_header("Content-type", "text/html; charset=UTF-8"); self.end_headers()
@@ -145,15 +155,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif u.path == "/run":
             q = urllib.parse.parse_qs(u.query)
             a = q.get("a", [""])[0]
+            rep_file = f"{BACKUP_DIR}/Device_Report_{int(time.time())}.txt"
             cmds = {
                 "adb_restart": ["bash", "-c", "adb kill-server && adb start-server && adb devices"],
-                "adb_diag": ["bash", "-c", "adb devices && adb shell am broadcast -a android.provider.Telephony.SECRET_CODE -d android_secret_code://717717 && sudo modprobe cdc_acm && echo '[✔] تم إرسال كود Diag Mode وتفعيل المنفذ!'"],
-                "adb_eng": ["bash", "-c", "adb devices && adb shell am broadcast -a android.provider.Telephony.SECRET_CODE -d android_secret_code://3646633 && echo '[✔] تم فتح Engineer Mode على الهاتف!'"],
-                "usb_scan": ["bash", "-c", "echo '=== الأجهزة المتصلة ===' && lsusb | grep -iE 'MediaTek|Android|Xiaomi|0e8d|18d1' && echo '=== منافذ المودم ===' && ls -l /dev/ttyACM* /dev/ttyUSB* 2>/dev/null || echo 'لا يوجد منفذ مودم بعد'"],
+                "adb_diag": ["bash", "-c", "adb devices && adb shell am broadcast -a android.provider.Telephony.SECRET_CODE -d android_secret_code://717717 && sudo modprobe cdc_acm && echo '[✔] تم إرسال كود Diag Mode!'"],
+                "adb_eng": ["bash", "-c", "adb devices && (adb shell am start -n com.mediatek.engineermode/.EngineerMode || adb shell am broadcast -a android.provider.Telephony.SECRET_CODE -d android_secret_code://3646633) && echo '[✔] تم إرسال أمر EngineerMode!'"],
+                "save_report": ["bash", "-c", f"(echo '=== تقرير حالة الجهاز ==='; date; echo '--- USB ---'; lsusb | grep -iE 'MediaTek|Android|Xiaomi|0e8d|18d1'; echo '--- ADB ---'; adb devices -l; adb shell getprop ro.product.model; adb shell getprop ro.board.platform; echo '--- Fastboot ---'; fastboot devices; fastboot getvar product 2>&1; fastboot getvar unlocked 2>&1) | tee {rep_file} && echo '[✔] تم حفظ التقرير في: {rep_file}'"],
                 "printgpt": ["python3", "-u", "mtk.py", "printgpt"],
                 "backup_nv": ["python3", "-u", "mtk.py", "r", "boot,vbmeta,nvram,nvdata", f"{BACKUP_DIR}/boot.img,{BACKUP_DIR}/vbmeta.img,{BACKUP_DIR}/nvram.bin,{BACKUP_DIR}/nvdata.bin"],
                 "disable_verity": ["python3", "-u", "mtk.py", "da", "vbmeta", "3"],
-                "restore_nv": ["python3", "-u", "mtk.py", "w", "nvram,nvdata", f"{BACKUP_DIR}/nvram.bin,{BACKUP_DIR}/nvdata.bin"],
                 "unlock": ["python3", "-u", "mtk.py", "da", "seccfg", "unlock"],
                 "reset": ["python3", "-u", "mtk.py", "reset"],
                 "fb_info": ["bash", "-c", "fastboot devices && fastboot getvar product 2>&1 && fastboot getvar unlocked 2>&1"]
@@ -179,5 +189,5 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     threading.Thread(target=lambda: (time.sleep(1), webbrowser.open(f"http://127.0.0.1:{PORT}")), daemon=True).start()
-    print(f"[*] يعمل الآن بصلاحيات الجذر: http://127.0.0.1:{PORT}")
+    print(f"[*] يعمل الآن: http://127.0.0.1:{PORT}")
     ReusableTCPServer(("127.0.0.1", PORT), Handler).serve_forever()
